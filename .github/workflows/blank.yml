@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智能自動化庫存與物件管理器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
+
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40 px-4 py-4 sm:px-6">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="bg-gradient-to-r from-teal-500 to-emerald-500 p-2 rounded-xl text-slate-950 shadow-lg shadow-teal-500/20">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
+        </div>
+        <div>
+          <h1 class="font-bold text-xl bg-gradient-to-r from-teal-400 to-emerald-400 bg-clip-text text-transparent">自動化物件數量管理器</h1>
+          <p class="text-xs text-slate-400">查閱、手動更新、與每日自動減一系統</p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-3">
+        <div class="hidden md:flex items-center space-x-2 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800 text-xs text-slate-400">
+          <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <span>自動減一系統：</span>
+          <span id="autoStatusText" class="text-amber-400 font-semibold">運行中</span>
+        </div>
+        <button id="adminModeBtn" onclick="toggleAdminMode()" class="flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-medium transition duration-200 shadow-md border bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200">
+          <span>切換管理員模式</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <section class="lg:col-span-4 flex flex-col space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <h2 class="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3">當前權限等級</h2>
+        <div id="roleBadge" class="flex items-center space-x-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+          <div>
+            <p class="font-bold text-slate-200" id="roleName">普通訪客模式</p>
+            <p class="text-xs text-slate-500" id="roleDesc">僅限搜尋與查閱物件數量</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="adminPanelCard" class="hidden bg-slate-900 border border-emerald-500/20 rounded-2xl p-5 shadow-xl">
+        <h2 class="font-bold text-md text-slate-200 mb-4">管理員功能：新增物件</h2>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1.5">物件名稱</label>
+            <input type="text" id="newObjectName" placeholder="例如: Object A" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-200 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1.5">初始數量</label>
+            <input type="number" id="newObjectQty" value="10" min="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-200 focus:outline-none">
+          </div>
+          <button onclick="addNewObject()" class="w-full bg-teal-500 hover:bg-teal-600 text-slate-950 font-semibold py-2.5 rounded-xl transition">確認新增</button>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-bold text-slate-300">自動化減一控制台</h2>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="autoSystemToggle" checked onchange="toggleAutoSystem()" class="sr-only peer">
+            <div class="w-9 h-5 bg-slate-800 rounded-full peer peer-checked:bg-teal-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-300 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+          </label>
+        </div>
+        <div class="space-y-4">
+          <select id="autoIntervalSelect" onchange="updateAutoInterval()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none">
+            <option value="5000">每 5 秒 (快速測試)</option>
+            <option value="30000">每 30 秒</option>
+            <option value="86400000">每 24 小時 (真實一天)</option>
+          </select>
+          <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+            <div class="flex justify-between items-center text-xs mb-1.5">
+              <span class="text-slate-400">距離下次自動減一：</span>
+              <span id="countdownText" class="font-mono text-teal-400">0s</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lg:col-span-8 flex flex-col space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <input type="text" id="searchInput" oninput="renderObjects()" placeholder="搜尋物件名稱..." class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-4 pr-4 py-2.5 text-slate-200 focus:outline-none">
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex-1">
+        <div id="objectsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="dialogModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-slate-200 mb-4">管理員身份驗證</h3>
+      <input type="password" id="adminPasswordInput" placeholder="請輸入密碼 (預設 admin123)..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-200 focus:outline-none">
+      <div class="flex justify-end space-x-3 mt-6">
+        <button onclick="closeDialog()" class="px-4 py-2 bg-slate-800 text-slate-300 text-sm rounded-xl">取消</button>
+        <button onclick="submitAdminPassword()" class="px-5 py-2 bg-teal-500 text-slate-950 text-sm font-semibold rounded-xl">登入</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let objects = [
+      { id: "1", name: "Object 1", qty: 20 },
+      { id: "2", name: "Object 2", qty: 15 }
+    ];
+    let isAdmin = false;
+    let autoSystemIntervalId = null;
+    let autoIntervalTime = 5000;
+
+    window.onload = function() {
+      initAutoSystem();
+      renderObjects();
+    };
+
+    function toggleAdminMode() {
+      if (isAdmin) {
+        isAdmin = false;
+        document.getElementById('adminPanelCard').classList.add('hidden');
+        document.getElementById('roleName').textContent = "普通訪客模式";
+        renderObjects();
+      } else {
+        document.getElementById('dialogModal').classList.remove('hidden');
+      }
+    }
+
+    function closeDialog() {
+      document.getElementById('dialogModal').classList.add('hidden');
+      document.getElementById('adminPasswordInput').value = "";
+    }
+
+    function submitAdminPassword() {
+      if (document.getElementById('adminPasswordInput').value === "admin123") {
+        isAdmin = true;
+        closeDialog();
+        document.getElementById('adminPanelCard').classList.remove('hidden');
+        document.getElementById('roleName').textContent = "最高管理員模式";
+        renderObjects();
+      } else {
+        alert("密碼錯誤！(預設是 admin123)");
+      }
+    }
+
+    function renderObjects() {
+      const searchKey = document.getElementById('searchInput').value.toLowerCase();
+      const grid = document.getElementById('objectsGrid');
+      grid.innerHTML = "";
+
+      objects.filter(item => item.name.toLowerCase().includes(searchKey)).forEach(obj => {
+        const card = document.createElement('div');
+        card.className = "border border-slate-800 bg-slate-900/60 rounded-xl p-4 flex flex-col justify-between";
+        card.innerHTML = `
+          <div class="flex justify-between">
+            <h3 class="font-bold text-slate-200">${obj.name}</h3>
+            <span class="text-xl font-mono text-teal-400 font-bold">${obj.qty}</span>
+          </div>
+          <div class="flex justify-end space-x-2 mt-4 ${isAdmin ? '' : 'hidden'}">
+            <button onclick="updateQty('${obj.id}', -1)" class="bg-slate-800 px-2.5 py-1 rounded">-1</button>
+            <button onclick="updateQty('${obj.id}', 1)" class="bg-slate-800 px-2.5 py-1 rounded">+1</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function updateQty(id, delta) {
+      const target = objects.find(obj => obj.id === id);
+      if (target && target.qty + delta >= 0) {
+        target.qty += delta;
+        renderObjects();
+      }
+    }
+
+    function addNewObject() {
+      const name = document.getElementById('newObjectName').value.trim();
+      const qty = parseInt(document.getElementById('newObjectQty').value);
+      if (name && !isNaN(qty)) {
+        objects.push({ id: Date.now().toString(), name: name, qty: qty });
+        renderObjects();
+        document.getElementById('newObjectName').value = "";
+      }
+    }
+
+    function initAutoSystem() {
+      clearInterval(autoSystemIntervalId);
+      if (!document.getElementById('autoSystemToggle').checked) return;
+      autoSystemIntervalId = setInterval(() => {
+        objects.forEach(obj => { if (obj.qty > 0) obj.qty--; });
+        renderObjects();
+      }, autoIntervalTime);
+    }
+
+    function toggleAutoSystem() { initAutoSystem(); }
+    function updateAutoInterval() {
+      autoIntervalTime = parseInt(document.getElementById('autoIntervalSelect').value);
+      initAutoSystem();
+    }
+  </script>
+</body>
+</html>
